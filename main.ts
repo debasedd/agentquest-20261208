@@ -28,11 +28,16 @@ const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 function clearEntry(p: string): void {
   const st = statSync(p, { throwIfNoEntry: false });
   if (!st) return;
+  // Best effort: make a read-only copy writable first. chmod throws when
+  // the entry belongs to another user — removal only needs the parent dir
+  // writable, so proceed and let rmSync report a real failure.
+  try {
+    chmodSync(p, st.isDirectory() ? 0o755 : 0o644);
+  } catch {
+    // not the owner; proceed
+  }
   if (st.isDirectory()) {
-    chmodSync(p, 0o755);
     for (const name of readdirSync(p)) clearEntry(join(p, name));
-  } else {
-    chmodSync(p, 0o644);
   }
   rmSync(p, { recursive: true, force: true });
 }
